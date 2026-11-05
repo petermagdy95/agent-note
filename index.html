@@ -100,7 +100,7 @@ label.field { display: block; font-size: 13px; font-weight: 600; margin-bottom: 
 main { max-width: 1040px; padding-inline: 16px; }
 .status { font-size: 13px; color: var(--muted); }
 .status.off { color: var(--warn); }
-/* Saved passwords: icons in the top-right corner, always available */
+/* Saved texts: icons in the top-right corner, always available */
 .pw-icons { position: absolute; top: 6px; right: 16px; z-index: 1; display: flex; gap: 6px; }
 .pw-icon {
   display: flex;
@@ -449,7 +449,7 @@ dialog li { margin-bottom: 4px; }
 .check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .check input { width: auto; }
 
-/* Leaves room for the password icons when the strip's content would reach them. */
+/* Leaves room for the saved text icons when the strip's content would reach them. */
 @media (max-width: 1280px) {
   .due-inner { padding-inline-end: 140px; }
 }
@@ -587,6 +587,7 @@ dialog li { margin-bottom: 4px; }
 <div id="gearMenu" class="gear-menu" role="group" aria-labelledby="gearTitle" hidden>
   <div id="gearTitle" class="gear-title" data-i18n="appTitle"></div>
   <span id="notifStatus" class="status"></span>
+  <span id="offlineStatus" class="status" data-i18n="offlineReady" hidden></span>
   <button type="button" id="notifBtn" data-i18n="turnOnNotif"></button>
   <button type="button" id="helpBtn" data-i18n="edgeSetup"></button>
   <hr class="gear-sep">
@@ -624,9 +625,8 @@ dialog li { margin-bottom: 4px; }
     </div>
     <div>
       <label class="field" for="entryPw" data-i18n="entryPassword"></label>
-      <input id="entryPw" type="password" dir="ltr" autocomplete="new-password">
+      <input id="entryPw" type="text" dir="auto" autocomplete="off" spellcheck="false">
     </div>
-    <label class="check"><input type="checkbox" id="entryShow"> <span data-i18n="showPassword"></span></label>
     <div id="entryErr" class="error" role="alert"></div>
     <div class="dialog-actions" style="margin-top:0">
       <button type="button" id="entryCancel" hidden data-i18n="cancel"></button>
@@ -668,6 +668,7 @@ const TEXT = {
     settings: "Settings",
     settingsNotifOff: "Settings (notifications are off)",
     turnOnNotif: "Turn on notifications",
+    offlineReady: "Ready to work offline",
     notifOn: "Notifications on",
     notifOff: "Notifications off",
     notifBlocked: "Notifications blocked. Allow them in Edge's site settings.",
@@ -675,30 +676,29 @@ const TEXT = {
     copied: "Copied",
     copyFailed: "Couldn't copy. Try again.",
     copied_name: "Copied {name}",
-    copyName: "Copy {name} password",
+    copyName: "Copy {name} text",
     copyEntry: "Copy",
-    passwords: "Saved passwords",
-    addPasswordIcon: "Add a password",
-    morePasswords: "More passwords",
-    pwWarning: "Passwords are saved without protection on this laptop. Anyone using this Windows account can copy them.",
-    pwUnreadable: "Saved passwords couldn't be read, so the list is empty. The old data was kept in this browser.",
-    manageTitle: "Manage passwords",
+    passwords: "Saved texts",
+    addPasswordIcon: "Add a text",
+    morePasswords: "More texts",
+    pwWarning: "Saved texts have no protection on this laptop or in backup files. Anyone using this Windows account or a backup file can read them.",
+    pwUnreadable: "Saved texts couldn't be read, so the list is empty. The old data was kept in this browser.",
+    manageTitle: "Manage saved texts",
     entryName: "Button name",
-    entryPassword: "Password",
-    showPassword: "Show password",
-    addEntry: "Add password",
-    editEntry: "Edit password",
-    saveEntry: "Save password",
+    entryPassword: "Text",
+    addEntry: "Add text",
+    editEntry: "Edit text",
+    saveEntry: "Save text",
     entryNeedName: "Enter a button name.",
-    entryNeedPw: "Enter a password.",
-    noEntries: "No passwords saved yet.",
+    entryNeedPw: "Enter the text.",
+    noEntries: "No saved texts yet.",
     moveUp: "Up",
     moveDown: "Down",
     edit: "Edit",
     delete: "Delete",
     close: "Close",
     cancel: "Cancel",
-    confirmDeleteEntry: "Delete the password \"{name}\"?",
+    confirmDeleteEntry: "Delete the saved text \"{name}\"?",
     nextFollowUp: "Next:",
     nothingScheduled: "No follow-ups scheduled",
     moreDue: "+{n} more",
@@ -758,6 +758,9 @@ const TEXT = {
     nothingDone: "There are no done notes to clear.",
     confirmImport: "Import the notes in this file ({n})? Matching notes in the app will be replaced with the file's copy.",
     imported: "Notes imported: {n}",
+    importedTexts: "Notes imported: {n}. Saved texts imported: {m}.",
+    confirmImportTexts: "Import the notes ({n}) and saved texts ({m}) in this file? Matching items in the app will be replaced with the file's copy.",
+    exportedTexts: "Backup saved. It includes your saved texts, so keep the file private.",
     importBad: "This file isn't a valid notes backup. Choose a file made with Export.",
     today: "Today",
     tomorrow: "Tomorrow",
@@ -770,7 +773,7 @@ const TEXT = {
     testNotifFailed: "Notifications are off. Click Turn on notifications in the gear menu first.",
     storageFailed: "Your changes couldn't be saved in this browser. Export your notes so they aren't lost.",
     storageCorrupt: "Saved notes couldn't be read, so the app started empty. The old data was kept in this browser.",
-    footer: "Notes and passwords stay in this browser only. They are never sent over the internet.",
+    footer: "Notes and saved texts stay in this browser only. They are never sent over the internet.",
     helpTitle: "Edge setup",
     helpSleepTitle: "Keep reminders on time",
     helpSleep1: "Keep this tab open during your shift. Reminders can't run when it is closed.",
@@ -1511,7 +1514,7 @@ async function requestNotifications() {
   renderNotifStatus();
 }
 
-/* ---------- Saved passwords ---------- */
+/* ---------- Saved texts ---------- */
 /* Stored as plain text: the user removed the PIN and chose this on purpose. */
 const CHECK_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
 let passwords = [];
@@ -1571,7 +1574,6 @@ function renderPasswords() {
 function resetEntryForm() {
   editingEntryId = null;
   $("entryForm").reset();
-  $("entryPw").type = "password";
   $("entryErr").textContent = "";
   $("entryFormTitle").textContent = t("addEntry");
   $("entrySave").textContent = t("saveEntry");
@@ -1610,8 +1612,6 @@ function renderEntries() {
         editingEntryId = entry.id;
         $("entryLabel").value = entry.label;
         $("entryPw").value = entry.password;
-        $("entryPw").type = "password";
-        $("entryShow").checked = false;
         $("entryErr").textContent = "";
         $("entryFormTitle").textContent = t("editEntry");
         $("entryCancel").hidden = false;
@@ -1685,7 +1685,7 @@ function applyText() {
 /* ---------- Backup ---------- */
 function exportNotes() {
   const payload = JSON.stringify({
-    app: "followup-notes", version: 1, exportedAt: new Date().toISOString(), notes, scratch: $("scratchText").value
+    app: "followup-notes", version: 1, exportedAt: new Date().toISOString(), notes, scratch: $("scratchText").value, texts: passwords
   }, null, 2);
   const url = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
   const link = el("a", { href: url, download: "agent-notes-" + toLocalInput(Date.now()).replace(/[:T]/g, "-") + ".json" });
@@ -1693,34 +1693,47 @@ function exportNotes() {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+  if (passwords.length) toast(t("exportedTexts"), null, 6000);
 }
 
 async function importNotes(file) {
   let incoming;
   let incomingScratch = "";
+  let incomingTexts = [];
   try {
     const parsed = JSON.parse(await file.text());
     if (!parsed || parsed.app !== "followup-notes" || !Array.isArray(parsed.notes)) throw new Error("bad file");
     incoming = parsed.notes.map(sanitizeNote).filter(Boolean);
     incomingScratch = typeof parsed.scratch === "string" ? parsed.scratch.trim() : "";
+    if (Array.isArray(parsed.texts)) {
+      incomingTexts = parsed.texts.filter((p) => p && typeof p.id === "string" && typeof p.label === "string" && typeof p.password === "string");
+    }
     if (incoming.length !== parsed.notes.length) throw new Error("bad note");
   } catch (err) {
     toast(t("importBad"));
     return;
   }
-  const ok = await confirmDialog(t("confirmImport", { n: incoming.length }), t("import"));
+  const question = incomingTexts.length ? t("confirmImportTexts", { n: incoming.length, m: incomingTexts.length }) : t("confirmImport", { n: incoming.length });
+  const ok = await confirmDialog(question, t("import"));
   if (!ok) return;
   const byId = new Map(notes.map((n) => [n.id, n]));
   incoming.forEach((n) => byId.set(n.id, n));
   notes = Array.from(byId.values());
   saveNotes();
+  if (incomingTexts.length) {
+    const textsById = new Map(passwords.map((p) => [p.id, p]));
+    incomingTexts.forEach((p) => textsById.set(p.id, { id: p.id, label: p.label, password: p.password }));
+    passwords = Array.from(textsById.values());
+    savePasswords();
+    renderPasswords();
+  }
   const current = $("scratchText").value;
   if (incomingScratch && !current.includes(incomingScratch)) {
     $("scratchText").value = current.trim() ? current.trimEnd() + "\n\n" + incomingScratch : incomingScratch;
     saveScratch();
   }
   refresh();
-  toast(t("imported", { n: incoming.length }));
+  toast(incomingTexts.length ? t("importedTexts", { n: incoming.length, m: incomingTexts.length }) : t("imported", { n: incoming.length }));
 }
 
 /* ---------- Events ---------- */
@@ -1865,9 +1878,6 @@ $("pwManage").addEventListener("click", () => {
 });
 $("manageClose").addEventListener("click", () => $("manageDlg").close());
 $("entryCancel").addEventListener("click", resetEntryForm);
-$("entryShow").addEventListener("change", (event) => {
-  $("entryPw").type = event.target.checked ? "text" : "password";
-});
 $("entryForm").addEventListener("submit", (event) => {
   event.preventDefault();
   const label = $("entryLabel").value.trim();
@@ -1950,6 +1960,14 @@ document.querySelectorAll("dialog").forEach((dialog) => {
     else dialog.close();
   });
 });
+
+/* ---------- Offline: needs sw.js next to the page on the website ---------- */
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js")
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => { $("offlineStatus").hidden = false; })
+    .catch(() => {});
+}
 
 /* ---------- Start ---------- */
 /* Passwords locked by the removed PIN feature can't be read, so they are deleted. */
