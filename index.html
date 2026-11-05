@@ -119,6 +119,25 @@ main { max-width: 1040px; padding-inline: 16px; }
 .pw-tile { color: var(--accent); font-size: 13px; font-weight: 700; }
 .pw-tile.copied { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
 .pw-note { margin: 10px 0 0; font-size: 13px; color: var(--warn); }
+/* Up to five icons per row, right under the top icons. */
+.pw-menu {
+  position: absolute;
+  top: 44px;
+  right: 16px;
+  z-index: 7;
+  /* A real grid, so the panel always fits its icons exactly at any browser zoom. */
+  display: grid;
+  grid-template-columns: repeat(var(--pw-columns, 5), 32px);
+  gap: 6px;
+  width: max-content;
+  max-height: calc(100vh - 60px);
+  padding: 8px;
+  overflow: hidden auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 4px 16px var(--shadow);
+}
 .error { color: var(--due); font-size: 13px; }
 
 /* Status strip: always present, so a follow-up coming due never moves the form */
@@ -374,6 +393,7 @@ footer { margin: 28px 0; font-size: 13px; color: var(--muted); }
     margin: 12px 16px 0 0;
     padding: 14px;
     border-radius: 10px;
+    z-index: 1;
     box-shadow: none;
     animation: none;
   }
@@ -513,6 +533,13 @@ dialog li { margin-bottom: 4px; }
     <button type="button" id="pwManage" class="pw-icon">
       <svg id="pwPlus" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>
       <svg id="pwMore" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" hidden><path fill="currentColor" d="M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
+    </button>
+  </div>
+
+  <div id="pwMenu" class="pw-menu" role="group" data-i18n-aria="morePasswords" hidden>
+    <span id="pwMenuTiles" style="display:contents"></span>
+    <button type="button" id="pwMenuAdd" class="pw-icon" data-i18n-aria="addPasswordIcon" data-i18n-title="addPasswordIcon">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>
     </button>
   </div>
 
@@ -1544,31 +1571,78 @@ function tileLetters(label, length) {
   return Array.from(label.trim()).slice(0, length).join("").toUpperCase();
 }
 
+function textTile(entry, letters, afterCopy) {
+  const tile = el("button", { type: "button", class: "pw-icon pw-tile", dir: "auto", title: entry.label, textContent: letters, onclick: async () => {
+    if (!await copyText(entry.password)) { toast(t("copyFailed")); return; }
+    toast(t("copied_name", { name: entry.label }));
+    tile.innerHTML = CHECK_ICON;
+    tile.classList.add("copied");
+    setTimeout(() => {
+      tile.textContent = letters;
+      tile.classList.remove("copied");
+    }, 1200);
+    if (afterCopy) afterCopy();
+  } });
+  tile.setAttribute("aria-label", letters + ", " + t("copyName", { name: entry.label }));
+  return tile;
+}
+
+/* Two letters only when two icons in the same place would otherwise look the same. */
+function letterLength(entries) {
+  const first = entries.map((entry) => tileLetters(entry.label, 1));
+  return new Set(first).size < first.length ? 2 : 1;
+}
+
 function renderPasswords() {
   const shown = passwords.slice(0, 2);
-  const clash = shown.length === 2 && tileLetters(shown[0].label, 1) === tileLetters(shown[1].label, 1);
-  $("pwTiles").replaceChildren(...shown.map((entry) => {
-    const letters = tileLetters(entry.label, clash ? 2 : 1);
-    const name = t("copyName", { name: entry.label });
-    const tile = el("button", { type: "button", class: "pw-icon pw-tile", dir: "auto", title: entry.label, textContent: letters, onclick: async () => {
-      if (!await copyText(entry.password)) { toast(t("copyFailed")); return; }
-      toast(t("copied_name", { name: entry.label }));
-      tile.innerHTML = CHECK_ICON;
-      tile.classList.add("copied");
-      setTimeout(() => {
-        tile.textContent = letters;
-        tile.classList.remove("copied");
-      }, 1200);
-    } });
-    tile.setAttribute("aria-label", letters + ", " + name);
-    return tile;
-  }));
-  const more = passwords.length > 2;
+  const extras = passwords.slice(2);
+  const shownLength = letterLength(shown);
+  const extraLength = letterLength(extras);
+  $("pwTiles").replaceChildren(...shown.map((entry) => textTile(entry, tileLetters(entry.label, shownLength))));
+  $("pwMenuTiles").replaceChildren(...extras.map((entry) => textTile(entry, tileLetters(entry.label, extraLength), () => {
+    setTimeout(() => {
+      setPwMenu(false, true);
+      renderPasswords(); /* Clears the check mark, so a reopened panel starts fresh. */
+    }, 350);
+  })));
+  $("pwMenu").style.setProperty("--pw-columns", Math.min(extras.length + 1, 5));
+  const more = extras.length > 0;
   const label = t(more ? "morePasswords" : "addPasswordIcon");
   $("pwPlus").toggleAttribute("hidden", more);
   $("pwMore").toggleAttribute("hidden", !more);
   $("pwManage").title = label;
   $("pwManage").setAttribute("aria-label", label);
+  if (more) {
+    $("pwManage").setAttribute("aria-controls", "pwMenu");
+    $("pwManage").setAttribute("aria-expanded", $("pwMenu").hidden ? "false" : "true");
+  } else {
+    if (!$("pwMenu").hidden) setPwMenu(false);
+    $("pwManage").removeAttribute("aria-controls");
+    $("pwManage").removeAttribute("aria-expanded");
+  }
+}
+
+function setPwMenu(open, returnFocus) {
+  const wasOpen = !$("pwMenu").hidden;
+  $("pwMenu").hidden = !open;
+  if (passwords.length > 2) $("pwManage").setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) {
+    setGearMenu(false);
+    setNotePanel(false);
+    const first = $("pwMenu").querySelector("button");
+    if (first) first.focus();
+  } else if (returnFocus && wasOpen) {
+    $("pwManage").focus();
+  }
+}
+
+function openManage() {
+  setPwMenu(false);
+  $("pwManage").focus();
+  resetEntryForm();
+  renderEntries();
+  $("manageDlg").showModal();
+  $("entryLabel").focus();
 }
 
 function resetEntryForm() {
@@ -1794,6 +1868,7 @@ $("quickMore").addEventListener("change", (event) => {
 $("cancelEdit").addEventListener("click", resetForm);
 $("scratchText").addEventListener("input", saveScratch);
 $("noteHead").addEventListener("click", () => {
+  setPwMenu(false);
   setGearMenu(false);
   setNotePanel($("notePanel").hidden);
 });
@@ -1861,6 +1936,7 @@ function setGearMenu(open, returnFocus) {
   else if (returnFocus) $("gearBtn").focus();
 }
 $("gearBtn").addEventListener("click", () => {
+  setPwMenu(false);
   setNotePanel(false);
   setGearMenu($("gearMenu").hidden);
 });
@@ -1871,10 +1947,15 @@ document.addEventListener("pointerdown", (event) => {
   if (!$("gearMenu").hidden && !event.target.closest("#gearMenu, #gearBtn")) setGearMenu(false);
 });
 $("pwManage").addEventListener("click", () => {
-  resetEntryForm();
-  renderEntries();
-  $("manageDlg").showModal();
-  if (!passwords.length) $("entryLabel").focus();
+  if (passwords.length > 2) setPwMenu($("pwMenu").hidden, true);
+  else openManage();
+});
+$("pwMenuAdd").addEventListener("click", openManage);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("pwMenu").hidden && !document.querySelector("dialog[open]")) setPwMenu(false, true);
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!$("pwMenu").hidden && !event.target.closest("#pwMenu, #pwManage")) setPwMenu(false);
 });
 $("manageClose").addEventListener("click", () => $("manageDlg").close());
 $("entryCancel").addEventListener("click", resetEntryForm);
