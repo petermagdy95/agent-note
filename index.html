@@ -355,6 +355,33 @@ footer { margin: 28px 0; font-size: 13px; color: var(--muted); }
 .note-panel h2 { margin: 0; font-size: 15px; }
 .note-close { display: flex; align-items: center; justify-content: center; width: 28px; min-height: 28px; padding: 0; border: 0; background: transparent; }
 .note-panel textarea { flex: 1; min-height: 0; resize: none; }
+/* Wide window: always-visible panel on the right. Narrow window: the chat head. */
+@media (min-width: 1000px) {
+  .layout { display: grid; grid-template-columns: minmax(0, 1040px) minmax(300px, 1fr); align-items: start; }
+  main { min-width: 0; }
+  .note-head, .note-close { display: none; }
+  .note-panel, .note-panel[hidden] {
+    position: sticky;
+    top: 58px;
+    right: auto;
+    bottom: auto;
+    display: flex !important;
+    width: auto;
+    max-width: none;
+    height: calc(100vh - 130px);
+    min-height: 200px;
+    max-height: none;
+    margin: 12px 16px 0 0;
+    padding: 14px;
+    border-radius: 10px;
+    box-shadow: none;
+    animation: none;
+  }
+  .gear-menu { bottom: 70px; max-height: calc(100vh - 86px); }
+}
+@media (min-width: 1000px) and (max-height: 500px) {
+  .note-panel, .note-panel[hidden] { top: 12px; height: calc(100vh - 84px); }
+}
 .gear-sep { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--line); }
 main { padding-bottom: 124px; }
 
@@ -545,8 +572,6 @@ dialog li { margin-bottom: 4px; }
   <footer data-i18n="footer"></footer>
 </main>
 
-</div>
-
 <aside id="notePanel" class="note-panel" aria-labelledby="scratchTitle" hidden>
   <div class="note-panel-head">
     <h2 id="scratchTitle"><label for="scratchText" data-i18n="scratchTitle"></label></h2>
@@ -556,6 +581,7 @@ dialog li { margin-bottom: 4px; }
   </div>
   <textarea id="scratchText" dir="auto" autocomplete="off" spellcheck="false" data-i18n-ph="scratchPlaceholder"></textarea>
 </aside>
+</div>
 
 <nav data-i18n-aria="settings">
 <div id="gearMenu" class="gear-menu" role="group" aria-labelledby="gearTitle" hidden>
@@ -1759,6 +1785,10 @@ $("noteHead").addEventListener("click", () => {
   setNotePanel($("notePanel").hidden);
 });
 $("noteClose").addEventListener("click", () => setNotePanel(false, true));
+/* The bubble's open state doesn't carry over into the always-visible panel. */
+window.matchMedia("(min-width: 1000px)").addEventListener("change", (event) => {
+  if (event.matches) setNotePanel(false);
+});
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !$("notePanel").hidden && !document.querySelector("dialog[open]")) setNotePanel(false, true);
 });
